@@ -1,54 +1,122 @@
 # Agentic AI Incident Management
 
-A model-powered, local-first agentic incident intelligence platform. LangGraph coordinates LLM-powered planning, diagnosis and resolution agents. Ollama provides chat and embeddings; Qdrant stores runbook vectors; FastAPI exposes APIs; React provides the operations console.
+A local-first, model-powered incident intelligence platform. LangGraph coordinates LLM-powered planning, diagnosis and resolution agents. Ollama provides local chat and embeddings; Qdrant stores runbook vectors; PostgreSQL persists incidents, approval decisions and audit events; FastAPI exposes APIs; React provides the operations console.
 
-## Architecture and prerequisites
+## Architecture
 
-- Python 3.11+
-- Node.js 20+
-- Docker Desktop / Docker Engine
-- Ollama-compatible local model runtime
-- Recommended: 16 GB RAM for an 8B quantized model; larger models require more resources.
-
-## Start locally
-
-### Option A — Docker Compose
-
-```bash
-cp .env.example .env
-docker compose up -d qdrant ollama
-docker compose exec ollama ollama pull llama3.1:8b
-docker compose exec ollama ollama pull nomic-embed-text
-docker compose up --build
+```text
+React Operations Console
+        |
+     FastAPI
+        |
+   LangGraph workflow
+    /      |       \
+Planner  Diagnosis  Resolution
+           |
+     Evidence tools
+           |
+   Ollama chat model
+           |
+  RAG retrieval pipeline
+           |
+ Ollama embeddings -> Qdrant
+           
+PostgreSQL <- incident memory / approval queue / audit events
 ```
 
-Open dashboard at http://localhost:5173 and API docs at http://localhost:8000/docs.
+## Local prerequisites
 
-### Option B — Run API and UI separately
+- Windows 11
+- Python 3.11+
+- Node.js 20+
+- Docker Desktop (for Qdrant and the API/frontend containers)
+- Ollama installed natively on Windows
+- PostgreSQL installed locally on Windows
+- 16 GB RAM baseline; CPU inference is supported
 
-1. Start Ollama and Qdrant.
-2. Copy `.env.example` to `.env`.
-3. Pull models: `ollama pull llama3.1:8b` and `ollama pull nomic-embed-text`.
-4. Install Python dependencies: `pip install -r requirements.txt`.
-5. Run API: `uvicorn app.main:app --reload`.
-6. Run UI: `cd frontend && npm install && npm run dev`.
+## Model profile
+
+Default local profile:
+- Chat: `qwen2.5:3b`
+- Embeddings: `nomic-embed-text`
+
+The 3B chat model is a CPU-friendly starting point. Actual latency depends on CPU, available RAM, quantization and concurrent workloads.
+
+## Configure PostgreSQL
+
+Create a local database using pgAdmin or psql:
+
+```sql
+CREATE DATABASE incident_intelligence;
+```
+
+The example configuration uses PostgreSQL user `postgres`, password `postgres`, and port `5432`. Change `DATABASE_URL` in `.env` to match your local PostgreSQL username and password. The API container reaches Windows-hosted PostgreSQL through `host.docker.internal`.
+
+Example:
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://postgres:YOUR_PASSWORD@host.docker.internal:5432/incident_intelligence
+```
+
+Do not commit real credentials. Keep `.env` local.
+
+## Start locally (PowerShell)
+
+1. Install Ollama for Windows from https://ollama.com/download/windows.
+2. Pull the models:
+
+```powershell
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+```
+
+3. Copy environment configuration and update PostgreSQL credentials:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+4. Start Qdrant, API and frontend:
+
+```powershell
+docker compose up -d qdrant
+docker compose up --build -d api frontend
+```
+
+Open:
+- Dashboard: http://localhost:5173
+- API documentation: http://localhost:8000/docs
+- Qdrant dashboard: http://localhost:6333/dashboard
+
+The API creates the initial PostgreSQL tables on first use for local development. Schema migrations with Alembic are a production-hardening follow-up; do not use automatic `create_all` as a production migration strategy.
 
 ## Add runbooks to RAG
 
-Use the Knowledge Ingestion API to upload PDF, Markdown or TXT files:
+Upload PDF, Markdown or TXT files through:
+- `POST /knowledge/ingest` (multipart field: `file`)
+- `POST /knowledge/search` with JSON `{"query":"..." }`
 
-`POST /knowledge/ingest` (multipart field: `file`).
+Synthetic runbooks are in `docs/runbooks/`. Upload them through Swagger UI before evaluating incidents.
 
-Synthetic runbooks are in `docs/runbooks/`. They can be uploaded through Swagger UI. Then submit an incident to invoke model-powered retrieval and reasoning.
+## API overview
+
+- `GET /health` — reports PostgreSQL, Qdrant and Ollama dependency status.
+- `POST /incidents/analyze` — invokes the model-backed LangGraph workflow.
+- `POST /knowledge/ingest` — chunks and indexes supported runbooks.
+- `POST /knowledge/search` — retrieves matching runbook passages.
+- `POST /approvals/{incident_id}` — persists a human approval/rejection decision.
+- `GET /memory/{incident_id}` — reads persisted incident memory.
 
 ## Evaluate
 
-`python -m evaluation.run_eval` runs the ten-task set against the configured local model. Unlike the deterministic baseline, this evaluation requires Ollama and Qdrant. The report records task success and latency; local model cost is reported as not applicable rather than falsely claiming zero cost.
+`python -m evaluation.run_eval` runs the ten-task evaluation against the configured local model and Qdrant knowledge base. It requires both services and indexed runbooks. Capture the model tag, CPU, memory, latency and evaluation output when reporting results.
 
-## Safety
+## Safety and current scope
 
-This is an evaluation/demo environment with synthetic data. The agents recommend actions but never execute production remediation. Approval is simulated. Do not connect production credentials, real customer data or operational systems without security, privacy and reliability reviews.
+This is a synthetic-data evaluation/demo environment. Agents recommend actions but never execute production remediation. Approval decisions are now persisted in PostgreSQL; approval is not an authorization to execute infrastructure changes.
 
-## Known engineering scope
+The current RAG path uses dense vector retrieval and a similarity threshold. Hybrid retrieval, reranking, document lifecycle/versioning, tenant isolation, API authentication/RBAC, durable LangGraph checkpoint/resume, Alembic migrations, full OpenTelemetry instrumentation and automated prompt-injection tests remain hardening milestones. Do not represent these as implemented until verified.
 
-The current RAG implementation uses dense vector retrieval and similarity thresholding. Hybrid search, reranking, tenant isolation, durable workflow checkpoints, authentication/RBAC, full OpenTelemetry instrumentation and automated prompt-injection tests remain hardening milestones. Do not represent these as implemented until verified.
+## Development quality
+
+CI runs isolated backend unit tests and a frontend build. Model-backed integration tests require local Ollama and Qdrant and should be run separately in an environment with those dependencies available.
