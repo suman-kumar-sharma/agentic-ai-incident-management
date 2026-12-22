@@ -1,4 +1,5 @@
 """Qdrant vector store using Ollama embeddings."""
+import uuid
 from qdrant_client import QdrantClient, models
 from app.config import settings
 from app.llm.ollama import gateway
@@ -17,7 +18,8 @@ class KnowledgeStore:
             return 0
         vectors = await gateway.embed([c.text for c in chunks])
         await self.ensure_collection(len(vectors[0]))
-        points = [models.PointStruct(id=c.chunk_id, vector=v, payload={"text":c.text,"source":c.source,"page":c.page,**c.metadata})
+        points = [models.PointStruct(id=str(uuid.uuid5(uuid.NAMESPACE_URL, c.chunk_id)), vector=v,
+                  payload={"chunk_id":c.chunk_id,"text":c.text,"source":c.source,"page":c.page,**c.metadata})
                   for c,v in zip(chunks,vectors)]
         self.client.upsert(collection_name=self.collection, points=points, wait=True)
         return len(points)
