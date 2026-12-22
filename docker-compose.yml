@@ -1,8 +1,38 @@
 services:
-  incident-agent:
+  api:
     build: .
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     volumes:
       - ./data:/workspace/data
       - ./traces:/workspace/traces
+    depends_on:
+      - qdrant
+      - ollama
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+  frontend:
+    image: node:22-alpine
+    working_dir: /workspace/frontend
+    volumes:
+      - ./frontend:/workspace/frontend
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+volumes:
+  qdrant_data:
+  ollama_data:
