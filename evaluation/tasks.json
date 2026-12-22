@@ -1,0 +1,12 @@
+[
+ {"id":"E01","service":"payment-service","severity":"high","summary":"Payment timeout","logs":["ERROR gateway timeout"],"metrics":{"error_rate":0.20,"p95_latency_ms":1800}},
+ {"id":"E02","service":"inventory-service","severity":"medium","summary":"Inventory queue lag","logs":["WARN queue lag"],"metrics":{"queue_lag":120}},
+ {"id":"E03","service":"payment-service","severity":"critical","summary":"Payment exceptions","logs":["ERROR NullPointerException"],"metrics":{"error_rate":0.30}},
+ {"id":"E04","service":"catalog-service","severity":"low","summary":"Slow catalog response","logs":["WARN slow query"],"metrics":{"p95_latency_ms":1300}},
+ {"id":"E05","service":"payment-service","severity":"medium","summary":"Transient dependency issue","logs":["INFO retry succeeded"],"metrics":{"error_rate":0.01}},
+ {"id":"E06","service":"inventory-service","severity":"high","summary":"Database connection failures","logs":["ERROR database connection failed"],"metrics":{"cpu":91}},
+ {"id":"E07","service":"catalog-service","severity":"low","summary":"Healthy service","logs":["INFO request completed"],"metrics":{"error_rate":0.0}},
+ {"id":"E08","service":"payment-service","severity":"critical","summary":"Repeated gateway failures","logs":["ERROR timeout","ERROR connection refused"],"metrics":{"error_rate":0.42}},
+ {"id":"E09","service":"inventory-service","severity":"medium","summary":"Worker failure","logs":["ERROR worker failed"],"metrics":{"queue_lag":400}},
+ {"id":"E10","service":"catalog-service","severity":"medium","summary":"Latency spike","logs":["WARN latency threshold exceeded"],"metrics":{"p95_latency_ms":2200}}
+]
